@@ -5,8 +5,8 @@ from uuid import UUID
 from src.core.access import Session
 from src.core.errors import ConflictError, NotFoundError
 from src.core.idempotency import PostKey
-from src.core.memory import MemoryStore
-from src.core.models import Receipt, Review, Submission, now
+from src.core.models import Outbox, Receipt, Review, Submission, now
+from src.core.ports import UnitOfWork
 
 
 async def submit(
@@ -32,12 +32,13 @@ async def submit(
         attempt=len(attempts) + 1,
     )
     await session.db.submissions.save(item)
+    await session.db.outbox.save(Outbox(submission_id=item.id, repository_url=repository_url))
     await key.remember(session.db, item)
     return item
 
 
 async def finish_check(
-    db: MemoryStore, receipt: Receipt, submission_id: UUID, mark: float | None
+    db: UnitOfWork, receipt: Receipt, submission_id: UUID, mark: float | None
 ) -> None:
     """Применить один результат проверки. Повтор события безопасен."""
     saved = await db.receipts.get(receipt.id)

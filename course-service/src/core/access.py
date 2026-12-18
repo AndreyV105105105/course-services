@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from src.core.errors import ForbiddenError, NotFoundError
-from src.core.memory import MemoryStore
 from src.core.models import Assignment, Course, Submission, User
+from src.core.ports import UnitOfWork
 
 
 @dataclass
@@ -13,7 +13,7 @@ class Session:
     """Доступ пользователя к данным текущей операции."""
 
     user: User
-    db: MemoryStore
+    db: UnitOfWork
 
     def require(self, *roles: str) -> None:
         """Проверить, входит ли роль пользователя в список разрешённых."""

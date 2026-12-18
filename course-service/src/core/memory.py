@@ -1,8 +1,12 @@
 """Хранилище в памяти для первого запуска и изолированных тестов."""
 
+from copy import deepcopy
+from types import TracebackType
+from typing import Self
 from uuid import UUID
 
 from src.core import models
+from src.core.ports import Repository, UnitOfWork
 
 
 class MemoryRepository[T: models.Record]:
@@ -44,3 +48,46 @@ class MemoryStore:  # pylint: disable=too-many-instance-attributes
         self.keys = MemoryRepository[models.Idempotency]()
         self.receipts = MemoryRepository[models.Receipt]()
         self.outbox = MemoryRepository[models.Outbox]()
+
+
+class MemoryDatabase:
+    """Снимок последней зафиксированной версии данных."""
+
+    def __init__(self) -> None:
+        self.state = MemoryStore()
+
+    def uow(self) -> UnitOfWork:
+        """Каждая операция работает с отдельной копией."""
+        return MemoryUnit(self)
+
+
+class MemoryUnit:  # pylint: disable=too-many-instance-attributes
+    """До commit изменения видны только текущему сценарию."""
+
+    def __init__(self, database: MemoryDatabase) -> None:
+        self.database = database
+        self.snapshot = deepcopy(database.state)
+        self.courses: Repository[models.Course] = self.snapshot.courses
+        self.assignments: Repository[models.Assignment] = self.snapshot.assignments
+        self.enrollments: Repository[models.Enrollment] = self.snapshot.enrollments
+        self.submissions: Repository[models.Submission] = self.snapshot.submissions
+        self.reviews: Repository[models.Review] = self.snapshot.reviews
+        self.keys: Repository[models.Idempotency] = self.snapshot.keys
+        self.outbox: Repository[models.Outbox] = self.snapshot.outbox
+        self.receipts: Repository[models.Receipt] = self.snapshot.receipts
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        # При исключении менялась только копия. Отменять в общей базе нечего.
+        return None
+
+    async def commit(self) -> None:
+        """Опубликовать новый снимок целиком."""
+        self.database.state = deepcopy(self.snapshot)

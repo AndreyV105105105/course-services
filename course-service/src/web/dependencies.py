@@ -15,8 +15,9 @@ from src.core.access import Session
 from src.core.config import Settings
 from src.core.errors import AuthError
 from src.core.idempotency import PostKey
-from src.core.memory import MemoryStore
 from src.core.models import User
+from src.core.ports import UnitOfWork
+from src.core.transactions import transaction
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -48,16 +49,19 @@ def current_user(
 Actor = Annotated[User, Depends(current_user)]
 
 
-async def get_store(request: Request) -> AsyncIterator[MemoryStore]:
+async def get_store(request: Request) -> AsyncIterator[UnitOfWork]:
     """Два одновременных POST не должны списать одну попытку дважды."""
+    state = request.app.state
     if request.method == "GET":
-        yield request.app.state.store
+        operation = state.database.uow()
     else:
-        async with request.app.state.write_lock:
-            yield request.app.state.store
+        operation = transaction(state.database.uow, state.write_lock)
+    # FastAPI завершает зависимость до отправки ответа (scope="function").
+    async with operation as db:
+        yield db
 
 
-Store = Annotated[MemoryStore, Depends(get_store, scope="function")]
+Store = Annotated[UnitOfWork, Depends(get_store, scope="function")]
 
 
 async def get_session(user: Actor, store: Store) -> Session:
