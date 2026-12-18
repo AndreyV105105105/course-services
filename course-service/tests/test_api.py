@@ -190,6 +190,9 @@ def test_results_and_review(app_client, task):
     created(app_client.post(review_url, json=REVIEW, headers=prof))
     assert app_client.patch(review_url, json={"mark": 87}, headers=prof).status_code == 200
     assert app_client.get(review_url, headers=student).json()["mark"] == 87
+    reopen = app_client.patch(f"{TASKS}/{task}", headers=prof, json={"date_end": day(1)})
+    assert reopen.status_code == 409
+    assert reopen.json()["error"]["code"] == "ALREADY_GRADED"
 
 
 def test_artifacts(app_client, app, task, monkeypatch):
@@ -210,5 +213,37 @@ def test_contract(app):
     for path, methods in contract["paths"].items():
         assert set(methods) == set(actual[path])
         for method, operation in methods.items():
-            success = {code for code in operation["responses"] if code.startswith("2")}
-            assert success == {c for c in actual[path][method]["responses"] if c.startswith("2")}
+            assert set(operation["responses"]) == set(actual[path][method]["responses"])
+
+
+def test_cannot_discard_used_attempts(app_client, task):
+    url = f"{TASKS}/{task}"
+    prof = headers("professor")
+    assert app_client.patch(url, headers=prof, json={"attempts_limit": 4}).status_code == 200
+    for _ in range(4):
+        created(send(app_client, task))
+    response = app_client.patch(url, headers=prof, json={"attempts_limit": 3})
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "ATTEMPTS_USED"
+
+
+def test_api_routing_errors(app_client):
+    for response, code in [
+        (app_client.get("/api/v1/unknown"), 404),
+        (app_client.put(COURSES), 405),
+    ]:
+        assert response.status_code == code
+        assert response.json()["error"]["request_id"] == response.headers["X-Request-ID"]
+        if code == 405:
+            assert response.headers["Allow"]
+
+
+def test_failed_check_and_denied_access(app_client, course, task):
+    work = created(send(app_client, task))
+    assert event(app_client, work, None).status_code == 200
+    result = app_client.get(f"{WORKS}/{work}", headers=headers("student")).json()
+    assert result["status"] == "FAILED"
+    assert result["auto_mark"] is None
+    assert event(app_client, work, 70).status_code == 409
+    app_client.delete(f"{COURSES}/{course}/students/{STUDENT}", headers=headers())
+    assert app_client.get(f"{WORKS}/{work}", headers=headers("student")).status_code == 403

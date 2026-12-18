@@ -110,6 +110,14 @@ async def update_assignment(
     item = await session.assignment(assignment_id)
     updated = item.model_copy(update={**changes, "updated_at": now()})
     check_dates(updated)
+    if updated.attempts_limit < item.attempts_limit or updated.date_end > item.date_end:
+        works = await session.db.submissions.find(assignment_id=item.id)
+        if any(work.attempt > updated.attempts_limit for work in works):
+            raise ConflictError("ATTEMPTS_USED", "Лимит меньше числа уже сданных работ")
+        if item.date_end < now().date() <= updated.date_end:
+            work_ids = {work.id for work in works}
+            if any(row.submission_id in work_ids for row in await session.db.reviews.find()):
+                raise ConflictError("ALREADY_GRADED", "После оценки нельзя возобновить приём")
     await session.db.assignments.save(updated)
     return updated
 

@@ -1,10 +1,14 @@
 """Фабрика FastAPI-приложения."""
 
 from collections.abc import Iterable
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
+import yaml
 from fastapi import APIRouter, FastAPI
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException
 
 from src.core.config import Settings
 from src.core.errors import ServiceError
@@ -19,10 +23,35 @@ def create_app(settings: Settings, routers: Iterable[APIRouter], **params: Any) 
     app = FastAPI(**app_params)
     app.state.settings = settings
     app.middleware("http")(correlate)
-    for error in (ServiceError, RequestValidationError, ExternalError):
+    for error in (ServiceError, RequestValidationError, ExternalError, HTTPException):
         app.add_exception_handler(error, problem)
     app.include_router(catalog.router)
     app.include_router(submissions.router)
     for router in routers:
         app.include_router(router)
+    document_responses(app)
     return app
+
+
+@lru_cache
+def contract() -> dict[str, Any]:
+    """Прочитать проектный контракт один раз на процесс."""
+    return dict(yaml.safe_load(Path("openapi.yaml").read_text(encoding="utf-8")))
+
+
+def document_responses(app: FastAPI) -> None:
+    """FastAPI не выводит коды из обработчиков исключений автоматически."""
+    schema = app.openapi()
+    spec = contract()
+    components = spec["components"]
+    schema["components"]["schemas"]["ErrorResponse"] = components["schemas"]["ErrorResponse"]
+    schema["components"]["responses"] = components["responses"]
+    schema["components"]["headers"] = components["headers"]
+    for path, methods in spec["paths"].items():
+        for method, operation in methods.items():
+            responses = schema["paths"][path][method]["responses"]
+            for code, response in operation["responses"].items():
+                if code.startswith("2"):
+                    responses[code]["headers"] = response["headers"]
+                else:
+                    responses[code] = response
