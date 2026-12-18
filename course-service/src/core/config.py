@@ -3,6 +3,7 @@
 import functools
 from typing import final
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,6 +24,13 @@ class Settings(BaseSettings):
     """Корневые настройки сервиса."""
 
     app: AppSettings = AppSettings()
+
+    jwt_secret: SecretStr | None = Field(default=None, min_length=32)
+    webhook_secret: SecretStr | None = Field(default=None, min_length=32)
+    external_url: str = "http://127.0.0.1:8889"
+    timeout: float = Field(default=3.0, gt=0)
+    concurrency: int = Field(default=4, ge=1)
+    database_url: str = "sqlite+aiosqlite:///./course.db"
 
     model_config = SettingsConfigDict(
         extra="allow",

@@ -18,4 +18,4 @@ service_router = APIRouter(prefix="/service", lifespan=lifespan_service_router, 
 )
 def info() -> ServiceInfo:
     """Возвращает информацию о состоянии сервиса."""
-    return get_service_info()
+    return ServiceInfo(**get_service_info())

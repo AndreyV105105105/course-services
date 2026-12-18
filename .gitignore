@@ -28,3 +28,7 @@ dist/
 *.db
 *.db-*
 *.sqlite*
+
+# Локальные ключи и результаты повторной генерации
+*.postman_environment.json
+/course-service/generated/
