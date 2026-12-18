@@ -22,7 +22,7 @@ class AppSettings(BaseSettings):
 class Settings(BaseSettings):
     """Корневые настройки сервиса."""
 
-    app: AppSettings
+    app: AppSettings = AppSettings()
 
     model_config = SettingsConfigDict(
         extra="allow",

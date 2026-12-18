@@ -21,3 +21,10 @@ htmlcov/
 # Postman
 .postman/
 postman/
+.vscode/
+build/
+dist/
+*.egg-info/
+*.db
+*.db-*
+*.sqlite*

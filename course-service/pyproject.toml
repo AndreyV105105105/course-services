@@ -70,9 +70,6 @@ warn_unreachable = true            # предупреждать о коде, к�
 pretty = true                      # красивый вывод ошибок с указанием места
 show_error_codes = true
 
-[[tool.mypy.overrides]]
-module = ["yaml", "yaml.*"]        # у PyYAML нет встроенных типов
-
 [tool.pydantic-mypy]
 init_forbid_extra = true
 init_typed = true
