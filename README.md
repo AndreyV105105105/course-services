@@ -28,3 +28,18 @@ uv run radon hal src
 uv run radon cc src -s
 uv run radon mi src -s
 ```
+
+## Контракт и генерация
+
+[Сценарии, ограничения, маршруты и ответы](course-service/docs/api.md) соответствуют [openapi.yaml](course-service/openapi.yaml). Генератору нужен isort ниже 9. Команда из каталога сервиса запускает его в отдельном окружении внутри `.venv`, сохраняя версии основных инструментов.
+
+```powershell
+$env:UV_PROJECT_ENVIRONMENT = ".venv/codegen"
+try {
+    uv run --locked --no-default-groups --group codegen fastapi-codegen --input openapi.yaml --output generated --output-model-type pydantic_v2.BaseModel
+} finally {
+    Remove-Item Env:UV_PROJECT_ENVIRONMENT
+}
+```
+
+Каталог `generated` содержит исходную заготовку для разбора. Приложение запускается из `src`.

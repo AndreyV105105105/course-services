@@ -13,7 +13,12 @@ dependencies = [
     "uvicorn==0.53.0",
 ]
 
+[tool.uv]
+# Генератор использует isort < 9, в группе lint закреплён 9.0.1.
+conflicts = [[{group = "codegen"}, {group = "lint"}]]
+
 [dependency-groups]
+codegen = ["fastapi-code-generator>=0.8.0"]
 dev = [
     { include-group = "test" },
     { include-group = "lint" },
