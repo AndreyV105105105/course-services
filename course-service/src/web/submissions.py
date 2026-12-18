@@ -6,9 +6,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Path, Request
 
 from src.core import submissions
+from src.core.access import Session
 from src.core.models import Receipt, Review, Submission
+from src.db.database import Database
 from src.integrations.client import ArtifactClient
-from src.web.dependencies import Context, Key, Store, verify_signature
+from src.web.dependencies import Actor, Context, Key, Store, verify_signature
 from src.web.inputs import CheckEvent, ReviewCreate, ReviewUpdate, SubmissionCreate
 
 router = APIRouter(prefix="/api/v1")
@@ -29,10 +31,12 @@ async def get_submission(submission_id: SubmissionId, session: Context) -> Submi
 
 @router.get("/submissions/{id}/artifacts", tags=["Submissions"])
 async def get_artifacts(
-    submission_id: SubmissionId, session: Context, request: Request
+    submission_id: SubmissionId, user: Actor, request: Request
 ) -> dict[str, list[str]]:
     """Проверить доступ перед запросом во внешнее хранилище."""
-    await session.submission(submission_id)
+    database: Database = request.app.state.database
+    async with database.uow() as db:
+        await Session(user, db).submission(submission_id)
     client: ArtifactClient = request.app.state.client
     return {"artifacts": await client.get_artifacts(submission_id)}
 

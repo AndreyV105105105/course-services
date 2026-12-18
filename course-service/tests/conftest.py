@@ -11,6 +11,7 @@ from src.web.routers import service_router
 def settings():
     return Settings(
         _env_file=None,
+        outbox_interval=None,
         database_url="sqlite+aiosqlite:///:memory:",
         jwt_secret="jwt-test-" * 5,
         webhook_secret="webhook-test-" * 4,

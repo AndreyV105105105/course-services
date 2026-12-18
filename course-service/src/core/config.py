@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     external_url: str = "http://127.0.0.1:8889"
     timeout: float = Field(default=3.0, gt=0)
     concurrency: int = Field(default=4, ge=1)
+    retries: int = Field(default=2, ge=0, le=10)
+    threshold: int = Field(default=3, ge=1)
+    cooldown: float = Field(default=10.0, gt=0)
+    outbox_interval: float | None = Field(default=0.3, gt=0)
     database_url: str = "sqlite+aiosqlite:///./course.db"
 
     model_config = SettingsConfigDict(

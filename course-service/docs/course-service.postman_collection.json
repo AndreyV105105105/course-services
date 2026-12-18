@@ -1,0 +1,1627 @@
+{
+  "info": {
+    "name": "Course Service · лабораторные 1–6",
+    "description": "Выберите локальное окружение из scripts/demo.py. Запускайте по порядку. Последняя папка удаляет данные созданного примера.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test(\"Есть идентификатор запроса\", () => pm.response.to.have.header(\"X-Request-ID\"));",
+          "if (pm.response.code >= 400) {",
+          "    pm.test(\"Ошибка соответствует контракту\", () => {",
+          "        const error = pm.response.json().error;",
+          "        pm.expect(error.status).to.equal(pm.response.code);",
+          "        pm.expect(error.request_id).to.equal(pm.response.headers.get(\"X-Request-ID\"));",
+          "        pm.expect(error.code).to.be.a(\"string\");",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Начало и проверка доступа",
+      "item": [
+        {
+          "name": "01. Сервис запущен",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/service/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.healthy).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Запрос без JWT",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/courses"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.error.code).to.equal(\"TOKEN_MISSING\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Слишком большая страница",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/courses?limit=101",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Студент пытается создать курс",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/courses",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Backend-разработка на Python\",\n  \"description\": \"Практика по REST API, работе с базой данных и обработке внешних событий.\",\n  \"teacher_id\": \"{{teacher_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Курс и студенты",
+      "item": [
+        {
+          "name": "05. Создать черновик курса",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{course_key}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/courses",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Backend-разработка на Python\",\n  \"description\": \"Практика по REST API, работе с базой данных и обработке внешних событий.\",\n  \"teacher_id\": \"{{teacher_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Начинает новый пример. Сохраняет ID курса для следующих запросов."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"demo_server\");",
+                  "pm.collectionVariables.unset(\"enrolled_student_id\");",
+                  "pm.collectionVariables.unset(\"course_id\");",
+                  "pm.collectionVariables.unset(\"assignment_id\");",
+                  "pm.collectionVariables.unset(\"submission_id\");",
+                  "pm.collectionVariables.unset(\"event_id\");",
+                  "pm.collectionVariables.unset(\"course_key\");",
+                  "pm.collectionVariables.set(\"course_key\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "if (pm.variables.get(\"course_key\") !== pm.collectionVariables.get(\"course_key\")) {",
+                  "    pm.execution.skipRequest();",
+                  "    throw new Error(\"Уберите course_key из переменных окружения\");",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set(\"demo_server\", pm.variables.get(\"base_url\"));",
+                  "    pm.collectionVariables.set(\"course_id\", pm.response.json().id);",
+                  "}",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.equal(\"DRAFT\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06. Повторить запрос с тем же ключом",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{course_key}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/courses",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Backend-разработка на Python\",\n  \"description\": \"Практика по REST API, работе с базой данных и обработке внешних событий.\",\n  \"teacher_id\": \"{{teacher_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"course_id\",\"course_key\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.equal(pm.collectionVariables.get(\"course_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07. Изменить тело, сохранив ключ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{course_key}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/courses",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Backend-разработка на Python\",\n  \"description\": \"Практика по REST API, работе с базой данных и обработке внешних событий.\",\n  \"teacher_id\": \"{{teacher_id}}\",\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"course_id\",\"course_key\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.error.code).to.equal(\"IDEMPOTENCY_CONFLICT\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08. Опубликовать курс",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/courses/{{course_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{professor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"course_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.equal(\"ACTIVE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09. Записать студента",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/courses/{{course_id}}/students/{{student_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"course_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Студент записан на созданный курс\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.course_id).to.equal(pm.collectionVariables.get(\"course_id\"));",
+                  "    pm.expect(data.student_id).to.equal(pm.environment.get(\"student_id\"));",
+                  "    if (pm.response.code === 201) pm.collectionVariables.set(\"enrolled_student_id\", data.student_id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. Проверить список студентов",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/courses/{{course_id}}/students",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{professor_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"course_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.students_ids).to.include(pm.environment.get(\"student_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. Найти доступные курсы по статусу",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/courses?status=ACTIVE&limit=5&offset=0&sort=created_at:desc",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.pagination.limit).to.equal(5);",
+                  "    pm.expect(data.pagination.total).to.be.greaterThan(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12. Открыть курс",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/courses/{{course_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"course_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание и сдача",
+      "item": [
+        {
+          "name": "13. Создать задание",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/assignments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{professor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Контракт API\",\n  \"description\": \"Опишите предметную область в OpenAPI.\",\n  \"course_id\": \"{{course_id}}\",\n  \"date_start\": \"{{start}}\",\n  \"date_end\": \"{{finish}}\",\n  \"materials_url\": \"https://example.org/openapi\",\n  \"attempts_limit\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"assignment_id\");",
+                  "pm.collectionVariables.unset(\"submission_id\");",
+                  "pm.collectionVariables.unset(\"event_id\");",
+                  "for (const name of [\"course_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}",
+                  "const today = Date.now();",
+                  "const day = 86400000;",
+                  "pm.variables.set(\"start\", new Date(today - 2*day).toISOString().slice(0, 10));",
+                  "pm.variables.set(\"finish\", new Date(today + day).toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set(\"assignment_id\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14. Получить задания этого курса",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/assignments?course_id={{course_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"course_id\",\"assignment_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.data.map(task => task.id)).to.include(pm.collectionVariables.get(\"assignment_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15. Прочитать условие",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/assignments/{{assignment_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"assignment_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16. Отправить ссылку на решение",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/submissions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assignment_id\": \"{{assignment_id}}\",\n  \"repository_url\": \"https://example.org/student/solution\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"submission_id\");",
+                  "pm.collectionVariables.unset(\"event_id\");",
+                  "for (const name of [\"assignment_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set(\"submission_id\", pm.response.json().id);",
+                  "    pm.collectionVariables.set(\"event_id\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "}",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.attempt).to.equal(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Проверка и отзыв",
+      "item": [
+        {
+          "name": "17. Отклонить неверную подпись",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Signature",
+                "value": "0000000000000000000000000000000000000000000000000000000000000000"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/webhooks/checks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\",\n  \"mark\": 95,\n  \"submission_id\": \"{{submission_id}}\",\n  \"event_id\": \"{{event_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Короткая пауза после сдачи даёт время фоновому отправителю передать заявку в хранилище."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"submission_id\",\"event_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}",
+                  "setTimeout(() => {}, 1100);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18. Передать результат проверки",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Signature",
+                "value": "{{check_signature}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/webhooks/checks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\",\n  \"mark\": 95,\n  \"submission_id\": \"{{submission_id}}\",\n  \"event_id\": \"{{event_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Подписывает тело через HMAC-SHA256. Ключ берётся из локального окружения."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"submission_id\",\"event_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}",
+                  "const secret = pm.environment.get(\"webhook_secret\");",
+                  "const raw = pm.variables.replaceIn(pm.request.body.raw);",
+                  "if (typeof crypto !== \"undefined\" && crypto.subtle && typeof TextEncoder !== \"undefined\") {",
+                  "    const bytes = new TextEncoder();",
+                  "    const key = await crypto.subtle.importKey(\"raw\", bytes.encode(secret),",
+                  "        {name: \"HMAC\", hash: \"SHA-256\"}, false, [\"sign\"]);",
+                  "    const value = await crypto.subtle.sign(\"HMAC\", key, bytes.encode(raw));",
+                  "    const hex = Array.from(new Uint8Array(value), x => x.toString(16).padStart(2, \"0\")).join(\"\");",
+                  "    pm.variables.set(\"check_signature\", hex);",
+                  "} else {",
+                  "    const hash = require(\"crypto-js\").HmacSHA256(raw, secret);",
+                  "    pm.variables.set(\"check_signature\", hash.toString());",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.received).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19. Повторно доставить то же событие",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Signature",
+                "value": "{{check_signature}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/webhooks/checks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\",\n  \"mark\": 95,\n  \"submission_id\": \"{{submission_id}}\",\n  \"event_id\": \"{{event_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"submission_id\",\"event_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}",
+                  "const secret = pm.environment.get(\"webhook_secret\");",
+                  "const raw = pm.variables.replaceIn(pm.request.body.raw);",
+                  "if (typeof crypto !== \"undefined\" && crypto.subtle && typeof TextEncoder !== \"undefined\") {",
+                  "    const bytes = new TextEncoder();",
+                  "    const key = await crypto.subtle.importKey(\"raw\", bytes.encode(secret),",
+                  "        {name: \"HMAC\", hash: \"SHA-256\"}, false, [\"sign\"]);",
+                  "    const value = await crypto.subtle.sign(\"HMAC\", key, bytes.encode(raw));",
+                  "    const hex = Array.from(new Uint8Array(value), x => x.toString(16).padStart(2, \"0\")).join(\"\");",
+                  "    pm.variables.set(\"check_signature\", hex);",
+                  "} else {",
+                  "    const hash = require(\"crypto-js\").HmacSHA256(raw, secret);",
+                  "    pm.variables.set(\"check_signature\", hash.toString());",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.received).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "20. Посмотреть попытку",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/submissions/{{submission_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"submission_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.equal(\"COMPLETED\");",
+                  "    pm.expect(data.auto_mark).to.equal(95);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "21. Запросить отчёты из хранилища",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/submissions/{{submission_id}}/artifacts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Внешнее хранилище должно быть запущено в момент сдачи."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"submission_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.artifacts).to.have.length.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "22. Попытаться оценить до дедлайна",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/submissions/{{submission_id}}/review",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{professor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mark\": 90,\n  \"status\": \"PASSED\",\n  \"feedback\": \"Основные сценарии отражены. Уточните формат ошибок.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"submission_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23. Установить вчерашний день как последний день сдачи",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/assignments/{{assignment_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{professor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_end\": \"{{yesterday}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Только для демонстрации. Меняет срок созданного в этой коллекции задания, чтобы не ждать окончания дня."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"assignment_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}",
+                  "pm.variables.set(\"yesterday\", new Date(Date.now() - 86400000).toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24. Оценить лучшую попытку",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/submissions/{{submission_id}}/review",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{professor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mark\": 90,\n  \"status\": \"PASSED\",\n  \"feedback\": \"Основные сценарии отражены. Уточните формат ошибок.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"submission_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25. Скорректировать итоговый балл",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/submissions/{{submission_id}}/review",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{professor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mark\": 93\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"submission_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26. Прочитать итоговый отзыв",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/submissions/{{submission_id}}/review",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{student_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"submission_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Проверка ответа\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.mark).to.equal(93);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Удаление данных примера",
+      "item": [
+        {
+          "name": "27. Удалить задание со сдачей и отзывом",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/api/v1/assignments/{{assignment_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{professor_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"assignment_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}",
+                  "if (pm.variables.get(\"base_url\") !== pm.collectionVariables.get(\"demo_server\")) {",
+                  "    pm.execution.skipRequest();",
+                  "    throw new Error(\"Другой адрес сервиса. Удаление пропущено\");",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) {",
+                  "    for (const name of [\"assignment_id\",\"submission_id\",\"event_id\"]) pm.collectionVariables.unset(name);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "28. Исключить студента с курса",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/api/v1/courses/{{course_id}}/students/{{student_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"course_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}",
+                  "if (pm.variables.get(\"base_url\") !== pm.collectionVariables.get(\"demo_server\")) {",
+                  "    pm.execution.skipRequest();",
+                  "    throw new Error(\"Другой адрес сервиса. Удаление пропущено\");",
+                  "}",
+                  "if (pm.variables.get(\"student_id\") !== pm.collectionVariables.get(\"enrolled_student_id\")) {",
+                  "    pm.execution.skipRequest();",
+                  "    throw new Error(\"ID студента не совпадает с записанным на курс\");",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) pm.collectionVariables.unset(\"enrolled_student_id\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "29. Удалить курс",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{base_url}}/api/v1/courses/{{course_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const name of [\"course_id\"]) {",
+                  "    const saved = pm.collectionVariables.get(name);",
+                  "    if (!saved || saved !== pm.variables.get(name)) {",
+                  "        console.error(\"Сначала создайте объект для \" + name);",
+                  "        if (pm.execution && pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "        throw new Error(\"Нет ID из текущей коллекции: \" + name);",
+                  "    }",
+                  "}",
+                  "if (pm.variables.get(\"base_url\") !== pm.collectionVariables.get(\"demo_server\")) {",
+                  "    pm.execution.skipRequest();",
+                  "    throw new Error(\"Другой адрес сервиса. Удаление пропущено\");",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) {",
+                  "    pm.collectionVariables.unset(\"course_id\");",
+                  "    pm.collectionVariables.unset(\"course_key\");",
+                  "    pm.collectionVariables.unset(\"demo_server\");",
+                  "    pm.collectionVariables.unset(\"enrolled_student_id\");",
+                  "    pm.collectionVariables.unset(\"assignment_id\");",
+                  "    pm.collectionVariables.unset(\"submission_id\");",
+                  "    pm.collectionVariables.unset(\"event_id\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
