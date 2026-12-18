@@ -546,6 +546,7 @@ name = "course-service"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "aiosqlite" },
     { name = "alembic" },
     { name = "fastapi" },
     { name = "httpx" },
@@ -562,7 +563,6 @@ codegen = [
     { name = "fastapi-code-generator" },
 ]
 dev = [
-    { name = "aiosqlite" },
     { name = "black" },
     { name = "httpx2" },
     { name = "isort", version = "9.0.1", source = { registry = "https://pypi.org/simple" } },
@@ -586,7 +586,6 @@ lint = [
     { name = "types-pyyaml" },
 ]
 test = [
-    { name = "aiosqlite" },
     { name = "httpx2" },
     { name = "locust" },
     { name = "pytest" },
@@ -596,6 +595,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aiosqlite", specifier = "==0.22.1" },
     { name = "alembic", specifier = "==1.20.0" },
     { name = "fastapi", specifier = "==0.141.1" },
     { name = "httpx", specifier = ">=0.28,<1" },
@@ -610,7 +610,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 codegen = [{ name = "fastapi-code-generator", specifier = ">=0.8.0" }]
 dev = [
-    { name = "aiosqlite", specifier = "==0.22.1" },
     { name = "black", specifier = "==26.5.1" },
     { name = "httpx2", specifier = "==2.13.0" },
     { name = "isort", specifier = "==9.0.1" },
@@ -634,7 +633,6 @@ lint = [
     { name = "types-pyyaml", specifier = ">=6.0.12.20261103" },
 ]
 test = [
-    { name = "aiosqlite", specifier = "==0.22.1" },
     { name = "httpx2", specifier = "==2.13.0" },
     { name = "locust", specifier = "==2.46.5" },
     { name = "pytest", specifier = "==9.1.1" },

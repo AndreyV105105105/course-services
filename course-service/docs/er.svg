@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1570" height="925" viewBox="0 0 1570 925" role="img" aria-labelledby="name description">
+  <title id="name">Связи таблиц сервиса курсов</title>
+  <desc id="description">Курс содержит задания и записи студентов. У задания есть попытки сдачи. Для каждой сдачи возможны одно заключение и несколько событий. Ключи идемпотентности и подтверждения уведомлений хранятся отдельно.</desc>
+  <style>
+    text {font-family: "Segoe UI", "DejaVu Sans", sans-serif; fill:#162d47;}
+    .heading {font-weight:700; font-size:32px;}
+    .table {font-weight:700; font-size:22px; fill:white;}
+    .body {font-size:18px;}
+    .field {font-size:17px;}
+    .field .key {font-weight:bold; fill:#006962;}
+    .type {font-size:16px; text-anchor:end; fill:#44617a;}
+    .note {font-size:15px; fill:#475d74;}
+    .link {fill:none; stroke:#006962; stroke-width:2.4;}
+    .ratio {font-size:16px; text-anchor:middle; font-weight:bold; fill:#006962;}
+  </style>
+  <rect x="0" y="0" width="1570" height="925" fill="#f3f6fa"/>
+  <text x="40" y="53" class="heading">Данные сервиса курсов</text>
+  <text x="40" y="85" class="body">Студенты и курсы связаны через enrollments (N : M). Преподавателя и студента сервис различает по UUID из внешней системы.</text>
+  <g class="link">
+    <path d="M360 216H430 M750 216H820 M1140 216H1210"/>
+    <path d="M200 375V537 M1140 342H1175V633H1210"/>
+  </g>
+  <g class="ratio">
+    <text x="395" y="205">1 : N</text>
+    <text x="785" y="205">1 : N</text>
+    <text x="1175" y="205">1 : 0..1</text>
+    <text x="232" y="461">1 : N</text>
+    <text x="1206" y="462">1 : N</text>
+  </g>
+  <g transform="translate(40 120)">
+    <rect width="320" height="255" rx="7" fill="white" stroke="#bacbda"/>
+    <rect width="320" height="46" rx="7" fill="#173e64"/>
+    <text x="16" y="31" class="table">courses</text>
+    <text x="16" y="71" class="field">id <tspan class="key">PK</tspan></text>
+    <text x="304" y="71" class="type">UUID</text>
+    <text x="16" y="98" class="field">title</text>
+    <text x="304" y="98" class="type">string</text>
+    <text x="16" y="125" class="field">description</text>
+    <text x="304" y="125" class="type">string</text>
+    <text x="16" y="152" class="field">teacher_id</text>
+    <text x="304" y="152" class="type">UUID</text>
+    <text x="16" y="179" class="field">status</text>
+    <text x="304" y="179" class="type">string</text>
+    <text x="16" y="206" class="field">created_at</text>
+    <text x="304" y="206" class="type">datetime</text>
+    <text x="16" y="233" class="field">updated_at</text>
+    <text x="304" y="233" class="type">datetime</text>
+  </g>
+  <g transform="translate(430 120)">
+    <rect width="320" height="350" rx="7" fill="white" stroke="#bacbda"/>
+    <rect width="320" height="46" rx="7" fill="#173e64"/>
+    <text x="16" y="31" class="table">assignments</text>
+    <text x="16" y="71" class="field">id <tspan class="key">PK</tspan></text>
+    <text x="304" y="71" class="type">UUID</text>
+    <text x="16" y="98" class="field">course_id <tspan class="key">FK</tspan></text>
+    <text x="304" y="98" class="type">UUID</text>
+    <text x="16" y="125" class="field">title</text>
+    <text x="304" y="125" class="type">string</text>
+    <text x="16" y="152" class="field">description</text>
+    <text x="304" y="152" class="type">string</text>
+    <text x="16" y="179" class="field">attempts_limit</text>
+    <text x="304" y="179" class="type">integer</text>
+    <text x="16" y="206" class="field">date_start</text>
+    <text x="304" y="206" class="type">date</text>
+    <text x="16" y="233" class="field">date_end</text>
+    <text x="304" y="233" class="type">date</text>
+    <text x="16" y="260" class="field">materials_url</text>
+    <text x="304" y="260" class="type">string</text>
+    <text x="16" y="287" class="field">created_at</text>
+    <text x="304" y="287" class="type">datetime</text>
+    <text x="16" y="314" class="field">updated_at</text>
+    <text x="304" y="314" class="type">datetime</text>
+    <text x="16" y="344" class="note">Лимит 3–10, начало ≤ конца</text>
+  </g>
+  <g transform="translate(820 120)">
+    <rect width="320" height="383" rx="7" fill="white" stroke="#bacbda"/>
+    <rect width="320" height="46" rx="7" fill="#173e64"/>
+    <text x="16" y="31" class="table">submissions</text>
+    <text x="16" y="71" class="field">id <tspan class="key">PK</tspan></text>
+    <text x="304" y="71" class="type">UUID</text>
+    <text x="16" y="98" class="field">assignment_id <tspan class="key">FK</tspan></text>
+    <text x="304" y="98" class="type">UUID</text>
+    <text x="16" y="125" class="field">student_id</text>
+    <text x="304" y="125" class="type">UUID</text>
+    <text x="16" y="152" class="field">repository_url</text>
+    <text x="304" y="152" class="type">string</text>
+    <text x="16" y="179" class="field">submitted_at</text>
+    <text x="304" y="179" class="type">datetime</text>
+    <text x="16" y="206" class="field">status</text>
+    <text x="304" y="206" class="type">string</text>
+    <text x="16" y="233" class="field">auto_mark</text>
+    <text x="304" y="233" class="type">float?</text>
+    <text x="16" y="260" class="field">attempt</text>
+    <text x="304" y="260" class="type">integer</text>
+    <text x="16" y="287" class="field">created_at</text>
+    <text x="304" y="287" class="type">datetime</text>
+    <text x="16" y="314" class="field">updated_at</text>
+    <text x="304" y="314" class="type">datetime</text>
+    <text x="16" y="344" class="note">Уникальна комбинация полей</text>
+    <text x="16" y="366" class="note">assignment_id, student_id, attempt</text>
+  </g>
+  <g transform="translate(1210 120)">
+    <rect width="320" height="286" rx="7" fill="white" stroke="#bacbda"/>
+    <rect width="320" height="46" rx="7" fill="#173e64"/>
+    <text x="16" y="31" class="table">reviews</text>
+    <text x="16" y="71" class="field">id <tspan class="key">PK</tspan></text>
+    <text x="304" y="71" class="type">UUID</text>
+    <text x="16" y="98" class="field">submission_id <tspan class="key">FK+UQ</tspan></text>
+    <text x="304" y="98" class="type">UUID</text>
+    <text x="16" y="125" class="field">type</text>
+    <text x="304" y="125" class="type">string</text>
+    <text x="16" y="152" class="field">feedback</text>
+    <text x="304" y="152" class="type">string</text>
+    <text x="16" y="179" class="field">mark</text>
+    <text x="304" y="179" class="type">float</text>
+    <text x="16" y="206" class="field">status</text>
+    <text x="304" y="206" class="type">string</text>
+    <text x="16" y="233" class="field">created_at</text>
+    <text x="304" y="233" class="type">datetime</text>
+    <text x="16" y="260" class="field">updated_at</text>
+    <text x="304" y="260" class="type">datetime</text>
+  </g>
+  <g transform="translate(40 537)">
+    <rect width="320" height="195" rx="7" fill="white" stroke="#bacbda"/>
+    <rect width="320" height="46" rx="7" fill="#173e64"/>
+    <text x="16" y="31" class="table">enrollments</text>
+    <text x="16" y="71" class="field">id <tspan class="key">PK</tspan></text>
+    <text x="304" y="71" class="type">UUID</text>
+    <text x="16" y="98" class="field">course_id <tspan class="key">FK</tspan></text>
+    <text x="304" y="98" class="type">UUID</text>
+    <text x="16" y="125" class="field">student_id</text>
+    <text x="304" y="125" class="type">UUID</text>
+    <text x="16" y="155" class="note">Уникальная пара</text>
+    <text x="16" y="177" class="note">course_id, student_id</text>
+  </g>
+  <g transform="translate(430 537)">
+    <rect width="320" height="195" rx="7" fill="white" stroke="#bacbda"/>
+    <rect width="320" height="46" rx="7" fill="#4a5e79"/>
+    <text x="16" y="31" class="table">idempotency_keys</text>
+    <text x="16" y="71" class="field">id <tspan class="key">PK</tspan></text>
+    <text x="304" y="71" class="type">UUID</text>
+    <text x="16" y="98" class="field">digest</text>
+    <text x="304" y="98" class="type">string</text>
+    <text x="16" y="125" class="field">response</text>
+    <text x="304" y="125" class="type">string</text>
+    <text x="16" y="155" class="note">Повтор запроса клиента</text>
+  </g>
+  <g transform="translate(820 537)">
+    <rect width="320" height="195" rx="7" fill="white" stroke="#bacbda"/>
+    <rect width="320" height="46" rx="7" fill="#4a5e79"/>
+    <text x="16" y="31" class="table">receipts</text>
+    <text x="16" y="71" class="field">id <tspan class="key">PK</tspan></text>
+    <text x="304" y="71" class="type">UUID</text>
+    <text x="16" y="98" class="field">digest</text>
+    <text x="304" y="98" class="type">string</text>
+    <text x="16" y="128" class="note">Повтор входящего уведомления</text>
+  </g>
+  <g transform="translate(1210 537)">
+    <rect width="320" height="195" rx="7" fill="white" stroke="#bacbda"/>
+    <rect width="320" height="46" rx="7" fill="#006962"/>
+    <text x="16" y="31" class="table">outbox</text>
+    <text x="16" y="71" class="field">id <tspan class="key">PK</tspan></text>
+    <text x="304" y="71" class="type">UUID</text>
+    <text x="16" y="98" class="field">submission_id <tspan class="key">FK</tspan></text>
+    <text x="304" y="98" class="type">UUID</text>
+    <text x="16" y="125" class="field">repository_url</text>
+    <text x="304" y="125" class="type">string</text>
+    <text x="16" y="152" class="field">sent</text>
+    <text x="304" y="152" class="type">boolean</text>
+    <text x="16" y="182" class="note">Исходящие события</text>
+  </g>
+  <path d="M40 777H1530" stroke="#bacbda"/>
+  <g class="body">
+    <text x="40" y="819">PK — первичный ключ. FK — внешний ключ. UQ — уникальное поле. Знак ? разрешает NULL.</text>
+    <text x="40" y="852">1 : N — у родителя может быть несколько дочерних записей. 1 : 0..1 — у сдачи не больше одного заключения.</text>
+    <text x="40" y="885">Удаление родителя удаляет связанные записи по ON DELETE CASCADE. Время хранится в UTC.</text>
+  </g>
+</svg>
