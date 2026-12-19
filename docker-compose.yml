@@ -1,0 +1,90 @@
+services:
+  db:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_DB: courses
+      POSTGRES_USER: course
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts.demo and use --env-file course-service/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "course", "-d", "courses"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+
+  artifacts:
+    image: course-service/volvach:20261219
+    pull_policy: never
+    command: ["uvicorn", "scripts.artifact_server:app", "--host", "0.0.0.0", "--port", "8889"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8889/openapi.json', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [backend]
+
+  worker:
+    image: course-service/volvach:20261219
+    pull_policy: never
+    command: ["celery", "-A", "src.integrations.tasks:celery_app", "worker", "--pool=solo", "--loglevel=INFO"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      EXTERNAL_URL: http://artifacts:8889
+      CACHE_ENABLED: "true"
+      CACHE_TTL: ${CACHE_TTL:-60}
+    depends_on:
+      redis:
+        condition: service_healthy
+      artifacts:
+        condition: service_healthy
+    networks: [backend]
+
+  course-service:
+    image: course-service/volvach:20261219
+    build:
+      context: ./course-service
+      dockerfile: Dockerfile
+    env_file: ./course-service/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://course:${POSTGRES_PASSWORD}@db:5432/courses
+      REDIS_URL: redis://redis:6379/0
+      EXTERNAL_URL: http://artifacts:8889
+      CACHE_ENABLED: "true"
+    command:
+      - sh
+      - -ec
+      - |
+        alembic upgrade head
+        exec uvicorn src.main:app --host 0.0.0.0 --port 8000 --no-access-log
+    ports:
+      - "127.0.0.1:8888:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      artifacts:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/service/', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [backend]
+
+networks:
+  backend:
+
+volumes:
+  pgdata:

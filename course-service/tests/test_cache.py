@@ -8,6 +8,8 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 from src.integrations.cache import Cache
 
+pytestmark = pytest.mark.unit
+
 
 async def test_local_window(settings, monkeypatch):
     settings.rate_limit = 2

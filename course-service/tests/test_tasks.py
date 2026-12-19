@@ -11,6 +11,8 @@ from src.core.config import Settings
 from src.integrations import tasks
 from src.integrations.client import ExternalError
 
+pytestmark = pytest.mark.unit
+
 
 @pytest.fixture
 def settings(monkeypatch):

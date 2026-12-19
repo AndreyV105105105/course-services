@@ -14,6 +14,8 @@ from src.core.models import Assignment, Course, Enrollment, Receipt, Submission,
 from src.core.submissions import best_attempt, finish_check, submit
 from src.core.transactions import deliver, transaction
 
+pytestmark = pytest.mark.unit
+
 
 @pytest.fixture
 async def example():

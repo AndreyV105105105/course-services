@@ -9,8 +9,8 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from scripts.artifact_server import app, events
 
+from scripts.artifact_server import app, events
 from src.integrations.client import ArtifactClient, ExternalError, ExternalTimeoutError, RetryPolicy
 
 
@@ -32,6 +32,7 @@ async def storage(monkeypatch):
         await client.close()
 
 
+@pytest.mark.unit
 async def test_concurrency_limit(storage):
     active = peak = 0
 
@@ -49,6 +50,7 @@ async def test_concurrency_limit(storage):
     assert results == [["https://example.org/report"]] * 6
 
 
+@pytest.mark.unit
 async def test_timeout_releases_slot(storage):
     calls = 0
 
@@ -65,6 +67,7 @@ async def test_timeout_releases_slot(storage):
     assert await client.get_artifacts(uuid4()) == []
 
 
+@pytest.mark.unit
 async def test_invalid_artifact_link(storage):
     async def reply(request):
         return httpx.Response(200, json={"artifacts": ["file:///tmp/report"]})
@@ -74,6 +77,7 @@ async def test_invalid_artifact_link(storage):
         await client.get_artifacts(uuid4())
 
 
+@pytest.mark.unit
 async def test_retry_uses_the_same_key(storage):
     keys = []
 
@@ -91,6 +95,7 @@ async def test_retry_uses_the_same_key(storage):
     assert keys == [str(event)] * 3
 
 
+@pytest.mark.unit
 async def test_no_retry_for_missing_report(storage):
     calls = 0
 
@@ -105,6 +110,7 @@ async def test_no_retry_for_missing_report(storage):
     assert calls == 1
 
 
+@pytest.mark.unit
 async def test_circuit_opens_and_recovers(storage, monkeypatch):
     calls = 0
 
@@ -131,6 +137,7 @@ async def test_circuit_opens_and_recovers(storage, monkeypatch):
     assert calls == 4
 
 
+@pytest.mark.integration
 async def test_demo_server_deduplicates_checks(monkeypatch):
     original = httpx.AsyncClient
     transport = httpx.ASGITransport(app=app)
@@ -188,6 +195,7 @@ def unstable_url():
                     server.kill()
 
 
+@pytest.mark.integration
 async def test_failures_over_real_http(unstable_url):
     client = ArtifactClient(unstable_url, 0.4, 1, RetryPolicy(retries=0, threshold=10))
     try:
@@ -202,6 +210,7 @@ async def test_failures_over_real_http(unstable_url):
         await client.close()
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize("query", ["bet_on_fail=1", "shutdown=true"])
 async def test_service_stops(unstable_url, query):
     client = ArtifactClient(unstable_url, 2, 1, RetryPolicy(retries=0))

@@ -1,0 +1,57 @@
+name: Course service CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: course-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.17"
+      - name: Install locked dependencies
+        run: uv sync --locked --python 3.12
+      - name: Check formatting and code quality
+        run: |
+          uv run isort src tests scripts --check-only
+          uv run black --check src tests scripts
+          uv run ruff check src tests scripts
+          uv run pylint src --rcfile pyproject.toml
+          uv run mypy src --config-file pyproject.toml
+          uv run radon cc src -s
+          uv run radon mi src -s
+      - name: Unit tests
+        run: uv run pytest -m unit -q
+      - name: Integration tests and combined coverage
+        run: uv run pytest -m integration -q --cov-append --cov-fail-under=75
+      - name: Prepare disposable credentials and build the image
+        run: |
+          uv run python -m scripts.demo
+          docker compose --env-file .env -f ../docker-compose.yml build course-service
+      - name: Start the stack and verify the runtime user
+        run: |
+          docker compose --env-file .env -f ../docker-compose.yml up --no-build -d --wait --wait-timeout 120
+          test "$(docker compose --env-file .env -f ../docker-compose.yml exec -T course-service id -u)" != 0
+      - name: System test
+        run: uv run pytest -m system -q -s --no-cov
+      - name: Stop disposable services
+        if: always()
+        run: |
+          if [ -f .env ]; then
+            docker compose --env-file .env -f ../docker-compose.yml down -v
+          fi

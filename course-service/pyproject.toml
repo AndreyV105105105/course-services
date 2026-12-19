@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "aiosqlite==0.22.1",
     "alembic==1.20.0",
+    "asyncpg>=0.30,<1",
     "celery[redis]>=5.5,<6",
     "fastapi==0.141.1",
     "httpx>=0.28,<1",
@@ -42,9 +43,15 @@ test = [
     "pytest==9.1.1",
     "pytest-asyncio==1.4.0",
     "pytest-cov==7.1.0",
+    "testcontainers>=4.10,<5",
 ]
 
 [tool.pytest.ini_options]
+markers = [
+    "unit: отдельные функции и классы без внешних сервисов",
+    "integration: API, базы данных, Redis и взаимодействие компонентов",
+    "system: сквозная проверка развёрнутого приложения",
+]
 minversion = "9.0"                 # минимальная версия pytest
 testpaths = ["tests"]              # где искать тесты
 pythonpath = ["."]                 # добавить корень сервиса в sys.path, чтобы работало `import src`
@@ -67,7 +74,7 @@ skip_empty = true                  # не показывать пустые фа
 [tool.isort]
 profile = "black"                  # стиль, совместимый с black
 line_length = 100
-known_first_party = ["src"]        
+known_first_party = ["src", "tests", "scripts"]
 src_paths = ["src", "tests"]
 
 [tool.mypy]
@@ -106,7 +113,7 @@ select = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["src"]
+known-first-party = ["src", "tests", "scripts"]
 
 [tool.ruff.format]
 quote-style = "double"

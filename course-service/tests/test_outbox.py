@@ -6,10 +6,14 @@ from datetime import date
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import pytest
+
 from src.core.models import Assignment, Course, Outbox, Submission
 from src.db.database import Database
 from src.integrations.client import ExternalError
 from src.integrations.outbox import send_pending
+
+pytestmark = pytest.mark.integration
 
 
 async def test_worker_retries_saved_event_after_restart(tmp_path):

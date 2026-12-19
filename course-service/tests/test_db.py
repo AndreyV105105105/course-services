@@ -8,12 +8,14 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
-from scripts.n_plus_one import measure, seed
 
+from scripts.n_plus_one import measure, seed
 from src.core.config import get_settings
 from src.core.errors import ConflictError
 from src.core.models import Assignment, Course, Enrollment, Idempotency, Outbox, Receipt, Submission
 from src.db.database import Database
+
+pytestmark = pytest.mark.integration
 
 
 @pytest.fixture

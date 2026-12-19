@@ -19,6 +19,10 @@ def main() -> None:
         if not getattr(config, name):
             with path.open("a", encoding="utf-8") as file:
                 file.write(f"\n{name.upper()}={secrets.token_hex(32)}\n")
+    # Отдельный пароль для базы в Compose, в Postman его не экспортируем.
+    if "POSTGRES_PASSWORD=" not in path.read_text(encoding="utf-8"):
+        with path.open("a", encoding="utf-8") as file:
+            file.write(f"\nPOSTGRES_PASSWORD={secrets.token_hex(24)}\n")
     config = Settings()
     if not config.jwt_secret or not config.webhook_secret:
         raise ValueError("Проверьте ключи в .env")

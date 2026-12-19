@@ -15,6 +15,8 @@ import yaml
 from src.core.models import now
 from src.integrations.client import ExternalError, ExternalTimeoutError
 
+pytestmark = pytest.mark.integration
+
 COURSES = "/api/v1/courses"
 TASKS = "/api/v1/assignments"
 WORKS = "/api/v1/submissions"

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint
 from sqlalchemy.ext.asyncio import AsyncAttrs
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -19,8 +19,8 @@ class Base(AsyncAttrs, DeclarativeBase):
 class Timestamps:
     """Время создания и последнего изменения в UTC."""
 
-    created_at: Mapped[datetime]
-    updated_at: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class CourseRow(Timestamps, Base):
@@ -77,7 +77,7 @@ class SubmissionRow(Timestamps, Base):
     assignment_id: Mapped[UUID] = mapped_column(ForeignKey("assignments.id", ondelete="CASCADE"))
     student_id: Mapped[UUID]
     repository_url: Mapped[str]
-    submitted_at: Mapped[datetime]
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     status: Mapped[str]
     auto_mark: Mapped[float | None]
     attempt: Mapped[int]

@@ -1,0 +1,16 @@
+# Включаем только файлы, необходимые для сборки и запуска.
+**
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!log-config.yaml
+!openapi.yaml
+!src/**/*.py
+!migrations/**/*.py
+!scripts/artifact_server.py
+
+.env*
+**/__pycache__/
+**/*.pyc
+**/*.db*
+**/*.postman_environment.json

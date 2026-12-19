@@ -6,7 +6,55 @@
 
 [Инструкция и порядок 29 запросов](course-service/docs/postman.md) · [Коллекция для импорта](course-service/docs/course-service.postman_collection.json) · [Схема базы](course-service/docs/er.svg) · [Внешнее API и испытания](course-service/docs/integrations.md)
 
-## Запуск в PowerShell
+## Запуск восьми работ в Docker Compose
+
+Нужны Docker Desktop в режиме Linux, Python 3.12 и uv. Команды для PowerShell начинаются в корне репозитория. Сначала остановите старый локальный сервер, если он занимает порт 8888.
+
+```powershell
+cd course-service
+uv sync --locked
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+uv run python -m scripts.demo
+docker compose --env-file .env -f ../docker-compose.yml build course-service
+docker compose --env-file .env -f ../docker-compose.yml up --no-build -d --wait
+docker compose --env-file .env -f ../docker-compose.yml ps
+```
+
+Команда подготовки сохраняет случайные ключи JWT, webhook и пароль PostgreSQL в локальном `.env`. Существующие ключи и пароль остаются прежними. Файл окружения Postman получает только данные, нужные для демонстрации. Не публикуйте оба файла.
+
+В сети `backend` работают API, PostgreSQL, Redis, worker Celery и стенд отчётов. С компьютера доступен только API по адресу `http://127.0.0.1:8888`. Адрес хранилища в ответе об отчётах относится к внутренней сети Docker. Для просмотра самих ссылок в Postman достаточно запроса 21. Настоящая проверка и запуск студенческого кода в этом примере не выполняются.
+
+Dockerfile устанавливает зависимости по `uv.lock` в слое builder. В runtime переносятся окружение и необходимые файлы. Образ `course-service/volvach:20261219` запускается от пользователя `course`. API применяет миграции перед стартом. Пароль, токены и локальная база исключены из контекста сборки. Проверка пользователя и последних задач выполняется из той же папки.
+
+```powershell
+docker compose --env-file .env -f ../docker-compose.yml exec -T course-service id -u
+docker compose --env-file .env -f ../docker-compose.yml logs --tail 10 worker
+```
+
+Ожидаемый UID равен 10001. Команда `docker compose --env-file .env -f ../docker-compose.yml down` останавливает стенд. Именованный том с БД сохраняется. Локальная SQLite и контейнерная PostgreSQL независимы.
+
+## Отдельный запуск уровней тестирования
+
+Используйте каталог `course-service`. Маркеры зарегистрированы в `pyproject.toml`, включена строгая проверка имён.
+
+| Команда | Что проверяет | Что нужно |
+|---|---|---|
+| `uv run pytest -m unit` | Валидация, правила, повторные попытки, заглушки сети и кеша | Только окружение Python |
+| `uv run pytest -m integration` | TestClient, SQLite, миграции, сетевые сбои, доступ к карточке курса и 429 | Запущенный Docker. Testcontainers сам создаёт временные PostgreSQL и Redis |
+| `uv run pytest -m system -s` | Полная цепочка от создания курса до результата проверки и отчёта | Работающий Compose и тот же `.env` |
+
+Флаг `-m` отбирает тесты по метке. Для показа конкретных имён добавьте `-v`, для быстрого отдельного запуска можно добавить `--no-cov`. При обычном `uv run pytest` без флагов пропускаются две проверки Testcontainers и одна системная. Чтобы запустить все уровни одной командой после старта Compose, выполните следующие команды в PowerShell.
+
+```powershell
+$env:RUN_CONTAINERS = "1"
+$env:RUN_SYSTEM = "1"
+uv run pytest -q --cov-fail-under=75
+Remove-Item Env:RUN_CONTAINERS, Env:RUN_SYSTEM
+```
+
+[GitHub Actions](.github/workflows/ci.yml) проверяет форматирование, линтеры, типы и сложность, запускает уровни отдельно, собирает Docker-образ и проверяет стенд. Порог покрытия 75% применяется к объединённому результату модульных и интеграционных тестов. Системный тест идёт через HTTP к отдельным процессам.
+
+## Запуск с SQLite без Docker
 
 Нужны Python 3.12 и uv. Из корня репозитория выполняйте команды в каталоге сервиса. Существующий локальный файл `.env` сохраняйте.
 
@@ -59,7 +107,7 @@ try {
 
 Первоначальный результат генерации сохранён в коммите `94ebfaf`. Схемы и обработчики после доработки находятся в `src/web`. Например, `auto_mark` допускает отсутствие оценки, а PATCH различает пропуск и явный null.
 
-Команда `uv run python -m scripts.demo` дополняет `.env` случайными ключами и создаёт локальное окружение Postman с тремя токенами на 48 часов. Не публикуйте его и `.env`. Учебные UUID пользователей перечислены в `scripts/demo.py`.
+Команда `uv run python -m scripts.demo` при необходимости дополняет `.env` локальными параметрами и создаёт локальное окружение Postman с тремя токенами на 48 часов. Не публикуйте его и `.env`. Учебные UUID пользователей перечислены в `scripts/demo.py`.
 
 [Опыт с параллельными запросами к хранилищу отчётов](course-service/docs/integrations.md) показывает, как работает ограничение конкурентности. На этапе №3 записи находятся в памяти процесса.
 
