@@ -13,3 +13,15 @@ class ServiceInfo(BaseSchemaModel):
     """Состояние сервиса (health-check)."""
 
     healthy: bool = True
+
+
+class Artifacts(BaseSchemaModel):
+    """Ссылки на отчёты одной сдачи."""
+
+    artifacts: list[str]
+
+
+class Receipt(BaseSchemaModel):
+    """Подтверждение приёма уведомления о проверке."""
+
+    received: bool

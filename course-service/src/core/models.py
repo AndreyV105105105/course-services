@@ -41,6 +41,9 @@ class Record(BaseModel):
 class Resource(Record):
     """Ресурс с датами создания и последнего изменения."""
 
+    # В ответе присутствуют и поля, которые сервер заполняет автоматически.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     created_at: Timestamp = Field(default_factory=now)
     updated_at: Timestamp = Field(default_factory=now)
 

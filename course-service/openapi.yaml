@@ -770,12 +770,12 @@ components:
       type: object
       additionalProperties: false
       required: [event_id, submission_id, status]
-      description: Для COMPLETED требуется балл mark. Повтор события с тем же event_id не изменяет оценку повторно.
+      description: Для COMPLETED требуется балл mark. Для FAILED поле пропускают или передают null. Повтор события с тем же event_id не изменяет оценку повторно.
       properties:
         event_id: { type: string, format: uuid }
         submission_id: { type: string, format: uuid }
         status: { type: string, enum: [COMPLETED, FAILED] }
-        mark: { type: number, minimum: 0, maximum: 100 }
+        mark: { type: number, nullable: true, minimum: 0, maximum: 100 }
     Receipt:
       type: object
       required: [received]

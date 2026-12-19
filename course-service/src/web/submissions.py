@@ -13,6 +13,7 @@ from src.db.database import Database
 from src.integrations.cache import Cache
 from src.integrations.client import ArtifactClient
 from src.integrations.tasks import enqueue_report
+from src.web import schemas
 from src.web.dependencies import Actor, Context, Key, Store, verify_signature
 from src.web.inputs import CheckEvent, ReviewCreate, ReviewUpdate, SubmissionCreate
 
@@ -35,7 +36,7 @@ async def get_submission(submission_id: SubmissionId, session: Context) -> Submi
 @router.get("/submissions/{id}/artifacts", tags=["Submissions"])
 async def get_artifacts(
     submission_id: SubmissionId, user: Actor, request: Request, response: Response
-) -> dict[str, list[str]]:
+) -> schemas.Artifacts:
     """Проверить доступ перед запросом во внешнее хранилище."""
     database: Database = request.app.state.database
     async with database.uow() as db:
@@ -45,12 +46,12 @@ async def get_artifacts(
     raw = await cache.get(key)
     if raw is not None:
         response.headers["X-Cache"] = "HIT"
-        return {"artifacts": json.loads(raw)}
+        return schemas.Artifacts(artifacts=json.loads(raw))
     client: ArtifactClient = request.app.state.client
     links = await client.get_artifacts(submission_id)
     await cache.put(key, json.dumps(links))
     response.headers["X-Cache"] = "MISS" if cache.enabled else "BYPASS"
-    return {"artifacts": links}
+    return schemas.Artifacts(artifacts=links)
 
 
 @router.get("/submissions/{id}/review", tags=["Reviews"])
@@ -84,10 +85,10 @@ async def receive_check(
     digest: Annotated[str, Depends(verify_signature)],
     store: Store,
     background: BackgroundTasks,
-) -> dict[str, bool]:
+) -> schemas.Receipt:
     """Принять подписанный результат проверки."""
     receipt = Receipt(id=body.event_id, digest=digest)
     first = await submissions.finish_check(store, receipt, body.submission_id, body.mark)
     if first and body.status == "COMPLETED":
         background.add_task(enqueue_report, body.submission_id)
-    return {"received": True}
+    return schemas.Receipt(received=True)

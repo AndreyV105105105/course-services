@@ -5,6 +5,7 @@ from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from src.core.models import CourseStatus, ReviewStatus
 
@@ -24,6 +25,8 @@ class Input(BaseModel):
 
 class Changes(Input):
     """В PATCH передают хотя бы одно поле с непустым значением."""
+
+    model_config = ConfigDict(json_schema_extra={"minProperties": 1})
 
     @model_validator(mode="after")
     def check_fields(self) -> Self:
@@ -46,9 +49,10 @@ class CourseCreate(Input):
 class CourseUpdate(Changes):
     """Назначенный преподаватель не меняется."""
 
-    title: CourseTitle | None = None
-    description: Description | None = None
-    status: CourseStatus | None = None
+    # None отмечает пропуск поля в Python. В JSON передавать null нельзя.
+    title: CourseTitle | SkipJsonSchema[None] = None
+    description: Description | SkipJsonSchema[None] = None
+    status: CourseStatus | SkipJsonSchema[None] = None
 
 
 class AssignmentCreate(Input):
@@ -66,12 +70,12 @@ class AssignmentCreate(Input):
 class AssignmentUpdate(Changes):
     """Задание остаётся в исходном курсе."""
 
-    title: Title | None = None
-    description: Text | None = None
-    attempts_limit: Limit | None = None
-    date_start: date | None = None
-    date_end: date | None = None
-    materials_url: HttpUrl | None = None
+    title: Title | SkipJsonSchema[None] = None
+    description: Text | SkipJsonSchema[None] = None
+    attempts_limit: Limit | SkipJsonSchema[None] = None
+    date_start: date | SkipJsonSchema[None] = None
+    date_end: date | SkipJsonSchema[None] = None
+    materials_url: HttpUrl | SkipJsonSchema[None] = None
 
 
 class SubmissionCreate(Input):
@@ -92,9 +96,9 @@ class ReviewCreate(Input):
 class ReviewUpdate(Changes):
     """Изменения ручной оценки."""
 
-    feedback: Text | None = None
-    mark: Mark | None = None
-    status: ReviewStatus | None = None
+    feedback: Text | SkipJsonSchema[None] = None
+    mark: Mark | SkipJsonSchema[None] = None
+    status: ReviewStatus | SkipJsonSchema[None] = None
 
 
 class CheckEvent(Input):

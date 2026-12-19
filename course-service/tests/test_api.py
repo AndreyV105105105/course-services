@@ -179,7 +179,9 @@ def test_results_and_review(app_client, task):
     assert app_client.get(first_url, headers=stranger).status_code == 403
     assert event(app_client, first, 99, secret="fake").status_code == 401
     eid = str(uuid4())
-    assert event(app_client, first, 65, eid).status_code == 200
+    result = event(app_client, first, 65, eid)
+    assert result.status_code == 200
+    assert result.json() == {"received": True}
     assert event(app_client, first, 65, eid).status_code == 200
     assert event(app_client, first, 88, eid).status_code == 409
     assert event(app_client, second, 90).status_code == 200
@@ -208,14 +210,54 @@ def test_artifacts(app_client, app, task, monkeypatch):
         assert app_client.get(url, headers=headers("student")).status_code == code
 
 
-def test_contract(app):
+def body_schema(document, body):
+    ref = body["content"]["application/json"]["schema"]["$ref"]
+    return document["components"]["schemas"][ref.split("/")[-1]]
+
+
+def check_fields(expected, actual):
+    assert set(actual["properties"]) == set(expected["properties"])
+    assert set(actual.get("required", [])) == set(expected.get("required", []))
+    assert actual.get("minProperties") == expected.get("minProperties")
+    for name, field in expected["properties"].items():
+        # OpenAPI 3.0 обозначает допустимый null через nullable, 3.1 через anyOf.
+        variants = actual["properties"][name].get("anyOf", [])
+        assert ({"type": "null"} in variants) == field.get("nullable", False)
+
+
+def test_contract(app_client):
     contract = yaml.safe_load(Path("openapi.yaml").read_text(encoding="utf-8"))
-    actual = app.openapi()["paths"]
+    published = app_client.get("/openapi.json").json()
+    actual = published["paths"]
     assert set(actual) == set(contract["paths"]) | {"/service/"}
     for path, methods in contract["paths"].items():
         assert set(methods) == set(actual[path])
         for method, operation in methods.items():
-            assert set(operation["responses"]) == set(actual[path][method]["responses"])
+            route = actual[path][method]
+            assert set(operation["responses"]) == set(route["responses"])
+            if "requestBody" in operation:
+                check_fields(
+                    body_schema(contract, operation["requestBody"]),
+                    body_schema(published, route["requestBody"]),
+                )
+            for code, response in operation["responses"].items():
+                if code.startswith("2") and "content" in response:
+                    check_fields(
+                        body_schema(contract, response),
+                        body_schema(published, route["responses"][code]),
+                    )
+
+    signature = contract["components"]["parameters"]["Signature"]
+    assert signature["required"] is True
+    assert actual[CHECKS]["post"]["parameters"] == [signature]
+
+
+def test_webhook_requires_signature(app_client):
+    body = {"event_id": str(uuid4()), "submission_id": str(uuid4()), "status": "FAILED"}
+    for headers in ({}, {"X-Signature": ""}, {"X-Signature": "invalid"}):
+        response = app_client.post(CHECKS, json=body, headers=headers)
+        assert response.status_code == 401
+        assert response.json()["error"]["code"] == "SIGNATURE_INVALID"
 
 
 def test_cannot_discard_used_attempts(app_client, task):

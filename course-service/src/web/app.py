@@ -29,7 +29,7 @@ def create_app(settings: Settings, routers: Iterable[APIRouter], **params: Any) 
     app.include_router(submissions.router)
     for router in routers:
         app.include_router(router)
-    document_responses(app)
+    document_api(app)
     return app
 
 
@@ -39,17 +39,24 @@ def contract() -> dict[str, Any]:
     return dict(yaml.safe_load(Path("openapi.yaml").read_text(encoding="utf-8")))
 
 
-def document_responses(app: FastAPI) -> None:
-    """FastAPI не выводит коды из обработчиков исключений автоматически."""
+def document_api(app: FastAPI) -> None:
+    """Дополнить схему FastAPI заголовками и ошибками из контракта."""
     schema = app.openapi()
     spec = contract()
     components = spec["components"]
     schema["components"]["schemas"]["ErrorResponse"] = components["schemas"]["ErrorResponse"]
     schema["components"]["responses"] = components["responses"]
     schema["components"]["headers"] = components["headers"]
+    # Отсутствие подписи обрабатывает verify_signature (401), поэтому FastAPI
+    # не может определить обязательность заголовка по значению по умолчанию.
+    signature = components["parameters"]["Signature"]
     for path, methods in spec["paths"].items():
         for method, operation in methods.items():
-            responses = schema["paths"][path][method]["responses"]
+            route = schema["paths"][path][method]
+            for parameter in route.get("parameters", []):
+                if parameter["in"] == "header" and parameter["name"] == signature["name"]:
+                    parameter.update(signature)
+            responses = route["responses"]
             for code, response in operation["responses"].items():
                 if code.startswith("2"):
                     responses[code]["headers"] = response["headers"]
