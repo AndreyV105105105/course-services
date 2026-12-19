@@ -9,6 +9,7 @@ from fastapi import FastAPI
 
 from src.core.config import Settings
 from src.db.database import Database
+from src.integrations.cache import Cache
 from src.integrations.client import ArtifactClient, RetryPolicy
 from src.integrations.outbox import send_pending
 
@@ -30,6 +31,7 @@ async def lifespan_app(app: FastAPI) -> AsyncIterator[None]:
     app.state.database = Database(settings.database_url)
     if settings.database_url.endswith("/:memory:"):
         await app.state.database.create_schema()
+    app.state.cache = Cache(settings)
     app.state.write_lock = asyncio.Lock()
     policy = RetryPolicy(settings.retries, settings.threshold, settings.cooldown)
     app.state.client = ArtifactClient(
@@ -53,6 +55,7 @@ async def lifespan_app(app: FastAPI) -> AsyncIterator[None]:
             worker.cancel()
             with suppress(asyncio.CancelledError):
                 await worker
+        await app.state.cache.close()
         await app.state.client.close()
         await app.state.database.close()
         logger.debug("Lifespan (app) shutdown")

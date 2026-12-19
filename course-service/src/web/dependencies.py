@@ -7,7 +7,7 @@ from typing import Annotated
 from uuid import UUID, uuid5
 
 import jwt
-from fastapi import Depends, Header, Request
+from fastapi import Depends, Header, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import ValidationError
 
@@ -18,11 +18,12 @@ from src.core.idempotency import PostKey
 from src.core.models import User
 from src.core.ports import UnitOfWork
 from src.core.transactions import transaction
+from src.integrations.cache import Cache
 
 bearer = HTTPBearer(auto_error=False)
 
 
-def current_user(
+async def current_user(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> User:
@@ -39,11 +40,16 @@ def current_user(
             algorithms=["HS256"],
             options={"require": ["sub", "exp", "role"]},
         )
-        return User.model_validate({"id": data["sub"], "role": data["role"]})
+        user = User.model_validate({"id": data["sub"], "role": data["role"]})
     except jwt.ExpiredSignatureError as exc:
         raise AuthError("TOKEN_EXPIRED", "Срок действия токена истёк") from exc
     except (jwt.InvalidTokenError, ValidationError, TypeError) as exc:
         raise AuthError("TOKEN_INVALID", "Недействительный токен") from exc
+    cache: Cache = request.app.state.cache
+    retry = await cache.retry_after(user.id)
+    if retry:
+        raise HTTPException(429, "Лимит запросов исчерпан", headers={"Retry-After": str(retry)})
+    return user
 
 
 Actor = Annotated[User, Depends(current_user)]
@@ -59,6 +65,9 @@ async def get_store(request: Request) -> AsyncIterator[UnitOfWork]:
     # FastAPI завершает зависимость до отправки ответа (scope="function").
     async with operation as db:
         yield db
+    # Код после выхода из контекста выполняется только при успешном commit.
+    if key := getattr(request.state, "invalidate", None):
+        await state.cache.invalidate(key)
 
 
 Store = Annotated[UnitOfWork, Depends(get_store, scope="function")]

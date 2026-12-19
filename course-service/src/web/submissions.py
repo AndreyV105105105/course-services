@@ -1,15 +1,18 @@
 """Маршруты попыток, итоговых оценок и уведомлений."""
 
+import json
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request, Response
 
 from src.core import submissions
 from src.core.access import Session
 from src.core.models import Receipt, Review, Submission
 from src.db.database import Database
+from src.integrations.cache import Cache
 from src.integrations.client import ArtifactClient
+from src.integrations.tasks import enqueue_report
 from src.web.dependencies import Actor, Context, Key, Store, verify_signature
 from src.web.inputs import CheckEvent, ReviewCreate, ReviewUpdate, SubmissionCreate
 
@@ -31,14 +34,23 @@ async def get_submission(submission_id: SubmissionId, session: Context) -> Submi
 
 @router.get("/submissions/{id}/artifacts", tags=["Submissions"])
 async def get_artifacts(
-    submission_id: SubmissionId, user: Actor, request: Request
+    submission_id: SubmissionId, user: Actor, request: Request, response: Response
 ) -> dict[str, list[str]]:
     """Проверить доступ перед запросом во внешнее хранилище."""
     database: Database = request.app.state.database
     async with database.uow() as db:
         await Session(user, db).submission(submission_id)
+    cache: Cache = request.app.state.cache
+    key = f"course:report:{submission_id}"
+    raw = await cache.get(key)
+    if raw is not None:
+        response.headers["X-Cache"] = "HIT"
+        return {"artifacts": json.loads(raw)}
     client: ArtifactClient = request.app.state.client
-    return {"artifacts": await client.get_artifacts(submission_id)}
+    links = await client.get_artifacts(submission_id)
+    await cache.put(key, json.dumps(links))
+    response.headers["X-Cache"] = "MISS" if cache.enabled else "BYPASS"
+    return {"artifacts": links}
 
 
 @router.get("/submissions/{id}/review", tags=["Reviews"])
@@ -68,9 +80,14 @@ async def update_review(
 
 @router.post("/webhooks/checks", tags=["Webhooks"])
 async def receive_check(
-    body: CheckEvent, digest: Annotated[str, Depends(verify_signature)], store: Store
+    body: CheckEvent,
+    digest: Annotated[str, Depends(verify_signature)],
+    store: Store,
+    background: BackgroundTasks,
 ) -> dict[str, bool]:
     """Принять подписанный результат проверки."""
     receipt = Receipt(id=body.event_id, digest=digest)
-    await submissions.finish_check(store, receipt, body.submission_id, body.mark)
+    first = await submissions.finish_check(store, receipt, body.submission_id, body.mark)
+    if first and body.status == "COMPLETED":
+        background.add_task(enqueue_report, body.submission_id)
     return {"received": True}

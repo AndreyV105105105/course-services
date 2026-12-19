@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     threshold: int = Field(default=3, ge=1)
     cooldown: float = Field(default=10.0, gt=0)
     outbox_interval: float | None = Field(default=0.3, gt=0)
+    redis_url: str | None = None
+    cache_enabled: bool = True
+    cache_ttl: int = Field(default=60, gt=0)
+    rate_limit: int = Field(default=120, gt=0)
+    rate_window: int = Field(default=60, gt=0)
     database_url: str = "sqlite+aiosqlite:///./course.db"
 
     model_config = SettingsConfigDict(

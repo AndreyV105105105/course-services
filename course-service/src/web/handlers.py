@@ -47,7 +47,7 @@ async def problem(request: Request, exc: Exception) -> Response:
         if not request.url.path.startswith("/api/v1/"):
             return await http_exception_handler(request, exc)
         status = exc.status_code
-        code = "METHOD_NOT_ALLOWED" if status == 405 else "HTTP_ERROR"
+        code = {405: "METHOD_NOT_ALLOWED", 429: "RATE_LIMITED"}.get(status, "HTTP_ERROR")
         message = str(exc.detail)
         headers.update(exc.headers or {})
     if isinstance(exc, RequestValidationError):

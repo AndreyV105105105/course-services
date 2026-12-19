@@ -25,13 +25,17 @@ class Session:
         course = await self.db.courses.get(course_id)
         if course is None:
             raise NotFoundError("COURSE_NOT_FOUND", "Курс не найден")
+        await self.check_course(course)
+        return course
+
+    async def check_course(self, course: Course) -> None:
+        """Проверить права даже при чтении карточки из кеша."""
         if self.user.role == "professor" and course.teacher_id != self.user.id:
             raise ForbiddenError()
         if self.user.role == "student":
-            enrolled = await self.db.enrollments.find(course_id=course_id, student_id=self.user.id)
+            enrolled = await self.db.enrollments.find(course_id=course.id, student_id=self.user.id)
             if not enrolled or course.status == "DRAFT":
                 raise ForbiddenError()
-        return course
 
     async def assignment(self, assignment_id: UUID) -> Assignment:
         """Задание наследует права доступа к курсу."""

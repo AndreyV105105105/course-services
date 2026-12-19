@@ -3,11 +3,12 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Request, Response
 from pydantic import BaseModel, Field
 
 from src.core import catalog
 from src.core.models import Assignment, Course, CourseStatus, Enrollment, Resource
+from src.integrations.cache import Cache, course_key
 from src.web.dependencies import Context, Key
 from src.web.inputs import AssignmentCreate, AssignmentUpdate, CourseCreate, CourseUpdate
 
@@ -76,20 +77,38 @@ async def create_course(body: CourseCreate, session: Context, key: Key) -> Cours
 
 
 @router.get("/courses/{id}", tags=["Courses"])
-async def get_course(course_id: ItemId, session: Context) -> Course:
-    """Получить курс."""
-    return await session.course(course_id)
+async def get_course(
+    course_id: ItemId, session: Context, request: Request, response: Response
+) -> Course:
+    """Сохранить общую карточку, но проверять доступ пользователя при каждом чтении."""
+    cache: Cache = request.app.state.cache
+    key = course_key(course_id)
+    async with request.app.state.write_lock:
+        raw = await cache.get(key)
+        if raw is not None:
+            course = Course.model_validate_json(raw)
+            await session.check_course(course)
+            response.headers["X-Cache"] = "HIT"
+            return course
+        course = await session.course(course_id)
+        await cache.put(key, course.model_dump_json())
+        response.headers["X-Cache"] = "MISS" if cache.enabled else "BYPASS"
+        return course
 
 
 @router.patch("/courses/{id}", tags=["Courses"])
-async def update_course(course_id: ItemId, body: CourseUpdate, session: Context) -> Course:
+async def update_course(
+    course_id: ItemId, body: CourseUpdate, session: Context, request: Request
+) -> Course:
     """Изменить курс."""
+    request.state.invalidate = course_key(course_id)
     return await catalog.update_course(session, course_id, body.model_dump(exclude_unset=True))
 
 
 @router.delete("/courses/{id}", status_code=204, tags=["Courses"])
-async def delete_course(course_id: ItemId, session: Context) -> None:
+async def delete_course(course_id: ItemId, session: Context, request: Request) -> None:
     """Удалить курс."""
+    request.state.invalidate = course_key(course_id)
     await catalog.delete_course(session, course_id)
 
 

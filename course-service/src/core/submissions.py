@@ -39,13 +39,13 @@ async def submit(
 
 async def finish_check(
     db: UnitOfWork, receipt: Receipt, submission_id: UUID, mark: float | None
-) -> None:
-    """Применить один результат проверки. Повтор события безопасен."""
+) -> bool:
+    """Вернуть True только при первой обработке события."""
     saved = await db.receipts.get(receipt.id)
     if saved:
         if receipt.digest != saved.digest:
             raise ConflictError("EVENT_CONFLICT", "Событие с таким ID уже обработано")
-        return
+        return False
     item = await db.submissions.get(submission_id)
     if not item:
         raise NotFoundError("SUBMISSION_NOT_FOUND", "Сдача не найдена")
@@ -56,6 +56,7 @@ async def finish_check(
     item.updated_at = now()
     await db.submissions.save(item)
     await db.receipts.save(receipt)
+    return True
 
 
 def best_attempt(attempts: list[Submission]) -> Submission | None:
