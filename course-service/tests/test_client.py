@@ -5,6 +5,7 @@ import socket
 import subprocess
 import sys
 import time
+from contextlib import suppress
 from uuid import uuid4
 
 import httpx
@@ -157,7 +158,7 @@ async def test_demo_server_deduplicates_checks(monkeypatch):
 
 
 @pytest.fixture
-def unstable_url():
+def unstable_server():
     """Каждый тест запускает свой экземпляр стенда из задания на свободном порту."""
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -185,7 +186,7 @@ def unstable_url():
                     time.sleep(0.05)
             else:
                 pytest.fail("Стенд не запустился")
-            yield f"http://{host}:{port}"
+            yield f"http://{host}:{port}", server
         finally:
             if server.poll() is None:
                 server.terminate()
@@ -196,7 +197,8 @@ def unstable_url():
 
 
 @pytest.mark.integration
-async def test_failures_over_real_http(unstable_url):
+async def test_failures_over_real_http(unstable_server):
+    unstable_url, _ = unstable_server
     client = ArtifactClient(unstable_url, 0.4, 1, RetryPolicy(retries=0, threshold=10))
     try:
         assert (await client.request("GET", "/")).status_code == 200
@@ -211,11 +213,26 @@ async def test_failures_over_real_http(unstable_url):
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("query", ["bet_on_fail=1", "shutdown=true"])
-async def test_service_stops(unstable_url, query):
-    client = ArtifactClient(unstable_url, 2, 1, RetryPolicy(retries=0))
+async def test_request_crash(unstable_server):
+    url, _ = unstable_server
+    client = ArtifactClient(url, 2, 1, RetryPolicy(retries=0))
     try:
         with pytest.raises(ExternalError):
-            await client.request("GET", f"/?{query}")
+            await client.request("GET", "/?bet_on_fail=1")
+    finally:
+        await client.close()
+
+
+@pytest.mark.integration
+async def test_service_stops(unstable_server):
+    url, process = unstable_server
+    client = ArtifactClient(url, 2, 1, RetryPolicy(retries=0))
+    try:
+        # Uvicorn может завершить текущий ответ перед остановкой по SIGTERM.
+        with suppress(ExternalError):
+            await client.request("GET", "/?shutdown=true")
+        await asyncio.to_thread(process.wait, timeout=5)
+        with pytest.raises(ExternalError):
+            await client.request("GET", "/")
     finally:
         await client.close()
