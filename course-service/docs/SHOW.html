@@ -1,0 +1,83 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Course Service · Демонстрация</title><style>
+*{box-sizing:border-box}body{max-width:1220px;margin:auto;padding:16px 3%;background:#f6f8fa;color:#1d3046;font:15px/1.35 system-ui}h1{font-size:25px;margin:6px 0}h2{display:flex;align-items:center;font-size:18px;gap:12px;margin:18px 0 7px}b{color:#087b71;font:600 15px monospace}small{margin-left:auto;font-size:13px;font-weight:400;color:#526373}article{background:white;border:1px solid #dee4e9;border-radius:10px;overflow:hidden}
+div{display:grid;grid-template-columns:175px 1fr auto;align-items:center;gap:10px;padding:7px 12px;border-top:1px solid #e8edf2}
+div:first-child{border:0}span{font-size:14px;font-weight:500}code{font:14px/1.45 Consolas,monospace;overflow-wrap:anywhere;user-select:all}button{background:#e5f4f0;border:0;border-radius:6px;padding:6px 10px;color:#006359;cursor:pointer;min-width:100px}button:hover{background:#c9e8df}
+div:hover{background:#f8fbfc}details summary{cursor:pointer;margin:15px 0;color:#006359} @media(max-width:850px){div{grid-template-columns:1fr auto}code,div label{grid-column:1/-1}button{grid-column:2;grid-row:1}small{font-size:11px}}@media print{button{display:none}body{background:white}
+div{padding:4px}details{display:none}}
+</style><h1>Course Service · Демонстрация</h1>
+<h2><b>01</b>Запуск<small>Docker Desktop · PowerShell</small></h2>
+<article>
+  <div><span>Из корня репозитория</span><code>Set-Location .\course-service</code><button>Копировать</button></div>
+  <div><span>Сборка образа</span><code>docker compose --env-file .env -f ../docker-compose.yml build course-service</code><button>Копировать</button></div>
+  <div><span>Запуск контейнеров</span><code>docker compose --env-file .env -f ../docker-compose.yml up --no-build -d --wait</code><button>Копировать</button></div>
+  <div><span>Пять сервисов</span><code>docker compose --env-file .env -f ../docker-compose.yml ps</code><button>Копировать</button></div>
+  <div><span>Проверка API · True</span><code>Invoke-RestMethod http://127.0.0.1:8888/service/</code><button>Копировать</button></div>
+</article>
+
+<h2><b>02</b>Миграции<small>PostgreSQL · Alembic</small></h2>
+<article>
+  <div><span>История ревизий</span><code>docker compose --env-file .env -f ../docker-compose.yml exec -T course-service alembic history</code><button>Копировать</button></div>
+  <div><span>Версия · 0002 (head)</span><code>docker compose --env-file .env -f ../docker-compose.yml exec -T course-service alembic current</code><button>Копировать</button></div>
+  <div><span>Сверка с ORM</span><code>docker compose --env-file .env -f ../docker-compose.yml exec -T course-service alembic check</code><button>Копировать</button></div>
+  <div><span>Таблицы · 8 + 1</span><code>docker compose --env-file .env -f ../docker-compose.yml exec -T db psql -U course -d courses -c '\dt'</code><button>Копировать</button></div>
+</article>
+
+<h2><b>03</b>Swagger UI<small><a href="http://127.0.0.1:8888/docs" target="_blank" rel="noopener">http://127.0.0.1:8888/docs</a></small></h2>
+<p>Скопируй команду роли и выполни в PowerShell. Токен попадёт в буфер обмена. В Swagger нажми <strong>Authorize</strong> → вставь токен без слова Bearer → Authorize → Close. Для смены роли выбери Logout.</p>
+<article>
+  <div><span>Администратор</span><code>(Get-Content .\demo.postman_environment.json -Raw -Encoding utf8 | ConvertFrom-Json).values | Where-Object key -eq 'admin_token' | Select-Object -ExpandProperty value | Set-Clipboard</code><button>Копировать</button></div>
+  <div><span>Преподаватель</span><code>(Get-Content .\demo.postman_environment.json -Raw -Encoding utf8 | ConvertFrom-Json).values | Where-Object key -eq 'professor_token' | Select-Object -ExpandProperty value | Set-Clipboard</code><button>Копировать</button></div>
+  <div><span>Студент</span><code>(Get-Content .\demo.postman_environment.json -Raw -Encoding utf8 | ConvertFrom-Json).values | Where-Object key -eq 'student_token' | Select-Object -ExpandProperty value | Set-Clipboard</code><button>Копировать</button></div>
+  <div><span>Idempotency-Key</span><code>[guid]::NewGuid().ToString() | Set-Clipboard</code><button>Копировать</button></div>
+  <div><span>Обновить JWT · 48 ч</span><code>uv run --locked python -m scripts.demo</code><button>Копировать</button></div>
+</article>
+<p>Для нового POST с Idempotency-Key создай UUID. Для повтора используй прежний ключ. После обновления JWT заново авторизуйся в Swagger и импортируй окружение в Postman.</p>
+
+<h2><b>04</b>Postman<small>Course Service — Защита · Локальное демо</small></h2>
+<article>
+  <div><span>01–04</span><label>Сервис и доступ → 200, 401, 422, 403</label></div>
+  <div><span>05–08</span><label>Создать курс, повторить POST, изменить тело, опубликовать → 201, 201, 409, 200</label></div>
+  <div><span>08а–12</span><label>Доступ, зачисление, списки, курс → 403, 201, 200, 200, 200. Повторить 12 для X-Cache: HIT</label></div>
+  <div><span>13–16</span><label>Создать задание, открыть список и условие, отправить решение → 201, 200, 200, 201</label></div>
+  <div><span>17–21</span><label>Подпись, результат, повтор, сдача, отчёт → 401, 200, 200, 200, 200</label></div>
+  <div><span>22–26</span><label>Дедлайн и оценка → 409, 200, 201, 200, 200. Показать итоговый балл 93</label></div>
+  <div><span>27, 28, 28а, 29</span><label>Очистка после показа → 204, 204, 403, 204</label></div>
+</article>
+
+<h2><b>05</b>Тесты<small>Запуск по уровням</small></h2>
+<article>
+  <div><span>Модульные · 40</span><code>uv run pytest -m unit -q --no-cov</code><button>Копировать</button></div>
+  <div><span>Интеграционные · 34</span><code>uv run pytest -m integration -q --no-cov</code><button>Копировать</button></div>
+  <div><span>Системный · 1</span><code>uv run pytest -m system -q -s --no-cov</code><button>Копировать</button></div>
+</article>
+
+<details>
+<summary>Redis, Celery, проверка отката и остановка</summary>
+<h2><b>06</b>Дополнительно<small>По запросу</small></h2>
+<article>
+  <div><span>Redis · PONG</span><code>docker compose --env-file .env -f ../docker-compose.yml exec -T redis redis-cli ping</code><button>Копировать</button></div>
+  <div><span>Журнал Celery</span><code>docker compose --env-file .env -f ../docker-compose.yml logs --tail 8 worker</code><button>Копировать</button></div>
+  <div><span>Откат на тестовой БД</span><code>uv run pytest tests/test_db.py::test_migrations -v --no-cov</code><button>Копировать</button></div>
+  <div><span>Остановка с сохранением БД</span><code>docker compose --env-file .env -f ../docker-compose.yml down</code><button>Копировать</button></div>
+</article>
+</details>
+<script>
+for (const button of document.querySelectorAll('button')) {
+    button.onclick = async () => {
+        const code = button.previousElementSibling;
+        try {
+            await navigator.clipboard.writeText(code.textContent);
+            button.textContent = 'Готово';
+        } catch {
+            const range = document.createRange();
+            range.selectNodeContents(code);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            button.textContent = 'Ctrl + C';
+        }
+        setTimeout(() => button.textContent = 'Копировать', 1600);
+    };
+}
+</script>
+</html>

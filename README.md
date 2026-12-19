@@ -4,6 +4,10 @@
 
 ## Быстрая демонстрация в Postman
 
+[Команды для PowerShell и Swagger UI](course-service/docs/SHOW.html) · [Коллекция для показа по разделам](course-service/docs/Defense.postman_collection.json)
+
+Откройте скачанный HTML в браузере. Для обеих коллекций подходит одно локальное окружение Postman. В коллекции «Course Service — Защита» выполняйте первую папку до шага 26. Вторая папка удаляет данные примера.
+
 [Инструкция и порядок 29 запросов](course-service/docs/postman.md) · [Коллекция для импорта](course-service/docs/course-service.postman_collection.json) · [Схема базы](course-service/docs/er.svg) · [Внешнее API и испытания](course-service/docs/integrations.md)
 
 ## Запуск восьми работ в Docker Compose
